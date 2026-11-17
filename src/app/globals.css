@@ -1,0 +1,144 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Design tokens. Values are HSL triplets consumed as `hsl(var(--x) / <alpha>)` by tailwind.config.ts.
+ * Brand purple is #6932E2 (259 75% 54%); neutrals carry a faint lavender tint.
+ */
+@layer base {
+  :root {
+    --background: 258 45% 98%;
+    --foreground: 255 30% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 255 30% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 255 30% 12%;
+    --primary: 259 75% 54%;
+    --primary-foreground: 0 0% 100%;
+    --primary-accent: 258 100% 94%;
+    --secondary: 259 60% 95%;
+    --secondary-foreground: 259 70% 40%;
+    --muted: 258 30% 95%;
+    --muted-foreground: 255 12% 45%;
+    --accent: 259 70% 96%;
+    --accent-foreground: 259 75% 45%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 260 25% 90%;
+    --input: 260 25% 90%;
+    --neutral-accent: 258 12% 80%;
+    --ring: 259 75% 54%;
+    --radius: 1rem;
+
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 255 20% 30%;
+    --sidebar-primary: 259 75% 54%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 259 70% 95%;
+    --sidebar-accent-foreground: 259 75% 42%;
+    --sidebar-border: 260 25% 92%;
+    --sidebar-ring: 259 75% 54%;
+
+    --chart-1: 259 75% 54%;
+    --chart-2: 292 75% 55%;
+    --chart-3: 233 80% 62%;
+    --chart-4: 187 75% 42%;
+    --chart-5: 32 95% 52%;
+    --chart-6: 340 80% 58%;
+  }
+
+  .dark {
+    --background: 258 32% 7%;
+    --foreground: 260 30% 96%;
+    --card: 258 28% 10%;
+    --card-foreground: 260 30% 96%;
+    --popover: 258 28% 10%;
+    --popover-foreground: 260 30% 96%;
+    --primary: 259 80% 62%;
+    --primary-foreground: 0 0% 100%;
+    --primary-accent: 259 40% 18%;
+    --secondary: 258 25% 16%;
+    --secondary-foreground: 259 80% 80%;
+    --muted: 258 22% 14%;
+    --muted-foreground: 258 15% 60%;
+    --accent: 258 28% 16%;
+    --accent-foreground: 259 85% 75%;
+    --destructive: 0 75% 55%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 258 22% 18%;
+    --input: 258 22% 18%;
+    --neutral-accent: 258 15% 30%;
+    --ring: 259 80% 62%;
+
+    --sidebar-background: 258 32% 9%;
+    --sidebar-foreground: 258 18% 70%;
+    --sidebar-primary: 259 80% 62%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 258 28% 15%;
+    --sidebar-accent-foreground: 259 85% 78%;
+    --sidebar-border: 258 22% 16%;
+    --sidebar-ring: 259 80% 62%;
+
+    --chart-1: 259 80% 62%;
+    --chart-2: 292 70% 62%;
+    --chart-3: 233 75% 68%;
+    --chart-4: 187 65% 50%;
+    --chart-5: 32 90% 58%;
+    --chart-6: 340 75% 64%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "ss01", "cv11";
+  }
+}
+
+@layer utilities {
+  .scrollbar-hide,
+  .no-scrollbar {
+    /* Hide scrollbar for IE, Edge and Firefox */
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar,
+  .no-scrollbar::-webkit-scrollbar {
+    /* Hide scrollbar for Chrome, Safari and Opera */
+    display: none;
+  }
+
+  /* Brand gradient: primary purple into magenta */
+  .brand-gradient {
+    background-image: linear-gradient(
+      135deg,
+      hsl(259 75% 54%) 0%,
+      hsl(276 75% 50%) 55%,
+      hsl(298 68% 45%) 100%
+    );
+  }
+
+  .brand-gradient-soft {
+    background-image: linear-gradient(135deg, hsl(259 85% 96%) 0%, hsl(280 80% 94%) 100%);
+  }
+
+  .dark .brand-gradient-soft {
+    background-image: linear-gradient(135deg, hsl(259 50% 14%) 0%, hsl(280 45% 12%) 100%);
+  }
+
+  .brand-text-gradient {
+    background-image: linear-gradient(120deg, hsl(259 75% 58%), hsl(295 75% 55%));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .card-hover {
+    @apply transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/10;
+  }
+}
