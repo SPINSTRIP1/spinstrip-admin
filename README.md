@@ -31,9 +31,10 @@ routes; read each service's docs instead:
 | Merchant KYC | `GET /kyc/admin/merchants`, `GET/PATCH /kyc/admin/merchants/{id}[/status]` | Approve needs the merchant's LedgerBlock check approved first |
 | User KYC | `GET /kyc/admin/users` | View-only: no admin status route |
 | Places | `GET /places/public`, `/places/unclaimed`, `/places/{id}`, `PATCH /places/{id}/status` | No route lists places awaiting approval; open them by id |
+| Place editor | `PATCH/DELETE /places/{id}`, `POST/DELETE /places/{id}/media`, `/places/facilities[/{id}[/images]]`, `/places/facilities/fees[/{id}]` | Fee amounts: max 2 decimal places |
 | Settlements | `GET /{menu,events}/admin/settlements` | Events returns 500 (backend) |
 | Bulk onboarding | `POST /kyc/admin/merchants/bulk`, `POST /places/admin/bulk` | Templates built from the API docs |
-| Settings | `GET /kyc/admin/ledgerblock/{status,wallets,funding-sources}`, `POST .../kyc-billing-wallet` | |
+| Settings | `GET /kyc/admin/ledgerblock/{status,wallets,deposit-address}`, `POST .../{user,wallets,wallets/usdt-pol,kyc-billing-wallet}`, `PUT .../funding-source` | Every write asks to confirm |
 | Merchants | none yet | Needs an admin merchant directory route |
 
 ## Conventions

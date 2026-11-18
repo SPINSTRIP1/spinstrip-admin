@@ -1,4 +1,13 @@
-import { BadgeCheck, Building2, FileUp, Landmark, LayoutGrid, MapPin, Settings, UserCheck, type LucideIcon } from "lucide-react";
+import {
+  BadgeCheck,
+  FileUp,
+  Landmark,
+  LayoutGrid,
+  MapPin,
+  Settings,
+  UserCheck,
+  type LucideIcon,
+} from "lucide-react";
 
 export interface NavItem {
   name: string;
@@ -28,7 +37,7 @@ export const navigationSections: NavSection[] = [
     items: [
       { name: "Places", href: "/places", icon: MapPin },
       { name: "Settlements", href: "/settlements", icon: Landmark },
-      { name: "Merchants", href: "/merchants", icon: Building2 },
+      // { name: "Merchants", href: "/merchants", icon: Building2 },
       { name: "Bulk onboarding", href: "/onboarding", icon: FileUp },
     ],
   },

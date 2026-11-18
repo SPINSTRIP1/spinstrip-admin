@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { AlertTriangle, ArrowLeft, CheckCircle2, EyeOff, ExternalLink as ExternalIcon, FileText, Loader2, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, EyeOff, ExternalLink as ExternalIcon, FileText, Loader2, Pencil, XCircle } from "lucide-react";
 import toast from "react-hot-toast";
 import { ExternalLink, Row, Section } from "@/components/detail-section";
 import EmptyState from "@/components/empty-state";
@@ -21,7 +21,7 @@ import {
   useUpdatePlaceStatus,
   type PlaceStatus,
 } from "@/hooks/use-places";
-import { fmtDate, fmtDateTime } from "@/utils";
+import { fmtDate, fmtDateTime, formatNaira } from "@/utils";
 
 type PlaceAction = Exclude<PlaceStatus, "DRAFT">;
 
@@ -124,6 +124,11 @@ export default function PlaceDetailPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild>
+            <Link href={`/places/${place.id}/edit`}>
+              <Pencil /> Edit
+            </Link>
+          </Button>
           {place.status === "PUBLISHED" && (
             <Button variant="outline" asChild>
               <a href={publicPlaceUrl(place.id)} target="_blank" rel="noreferrer">
@@ -168,6 +173,23 @@ export default function PlaceDetailPage() {
             </a>
           ))}
         </div>
+      )}
+
+      {place.stats && (
+        <dl className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {[
+            { label: "Visitors", value: place.stats.visitors.toLocaleString() },
+            { label: "Facilities", value: place.stats.facilities.toLocaleString() },
+            { label: "Reservations", value: place.stats.reservations.toLocaleString() },
+            { label: "Sales", value: place.stats.sales.toLocaleString() },
+            { label: "Revenue", value: formatNaira(place.stats.revenue) },
+          ].map((stat) => (
+            <div key={stat.label} className="rounded-2xl border bg-card p-3">
+              <dt className="text-[11px] text-muted-foreground">{stat.label}</dt>
+              <dd className="text-lg font-bold tabular-nums text-foreground">{stat.value}</dd>
+            </div>
+          ))}
+        </dl>
       )}
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -255,11 +277,48 @@ export default function PlaceDetailPage() {
             ) : (
               place.facilities.map((facility) => (
                 <Row key={facility.id} label={facility.category || "Facility"}>
-                  {facility.name}
+                  <span className="block">{facility.name}</span>
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {facility.fees.length === 0
+                      ? facility.accessType === "PRICED" || facility.isGated
+                        ? "No tier set"
+                        : "Free"
+                      : facility.fees.map((fee) => `${fee.name || "Tier"} ${formatNaira(fee.amount)}`).join(" · ")}
+                  </span>
                 </Row>
               ))
             )}
+            <Link href={`/places/${place.id}/edit?tab=facilities`} className="inline-flex pt-3 text-xs font-semibold text-primary hover:underline">
+              Manage facilities and fees
+            </Link>
           </Section>
+
+          <Section title="Opening hours">
+            {place.operatingHours?.schedule.length ? (
+              place.operatingHours.schedule.map((day) => (
+                <Row key={day.day} label={day.day}>
+                  {day.isOpen ? `${day.openingTime ?? "?"} – ${day.closingTime ?? "?"}` : <span className="text-muted-foreground">Closed</span>}
+                </Row>
+              ))
+            ) : (
+              <p className="py-2.5 text-sm text-muted-foreground">No opening hours set.</p>
+            )}
+            {(place.operatingHours?.holidays ?? []).map((h) => (
+              <Row key={`${h.name}-${h.date}`} label={`${h.name} (${h.date}${h.isRecurring ? ", yearly" : ""})`}>
+                {h.isOpen ? `${h.openingTime ?? "?"} – ${h.closingTime ?? "?"}` : <span className="text-muted-foreground">Closed</span>}
+              </Row>
+            ))}
+          </Section>
+
+          {Object.keys(place.metadata).length > 0 && (
+            <Section title="Extra details">
+              {Object.entries(place.metadata).map(([key, value]) => (
+                <Row key={key} label={key}>
+                  {/^https?:\/\//.test(value) ? <ExternalLink href={value} label="Open" /> : value}
+                </Row>
+              ))}
+            </Section>
+          )}
         </div>
       </div>
 

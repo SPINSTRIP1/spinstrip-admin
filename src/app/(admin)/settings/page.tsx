@@ -13,13 +13,14 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   useBindKycBillingWallet,
-  useLedgerBlockFundingSources,
+  useLedgerBlockDepositAddress,
   useLedgerBlockStatus,
   useLedgerBlockWallets,
   type BindKycBillingWalletResult,
   type LedgerBlockWallet,
 } from "@/hooks/use-ledgerblock";
 import { cn } from "@/lib/utils";
+import LedgerBlockOps from "./_components/ledgerblock-ops";
 import { formatAmount, formatNaira } from "@/utils";
 
 const KYC_BILLING_CURRENCY = "USDT:POL";
@@ -195,9 +196,13 @@ function BindBillingWallet({ defaultUserRef, configured }: { defaultUserRef: str
 
 export default function SettingsPage() {
   const { status, isLoading, error, refetch } = useLedgerBlockStatus();
-  const userRef = status?.configuredUserRef ?? null;
+  const configuredRef = status?.configuredUserRef ?? null;
+  // Wallets default to the platform account; an admin can look up any other user ref.
+  const [lookupRef, setLookupRef] = useState("");
+  const [activeRef, setActiveRef] = useState<string | null>(null);
+  const userRef = activeRef ?? configuredRef;
   const wallets = useLedgerBlockWallets(userRef);
-  const { sources, isLoading: sourcesLoading, error: sourcesError } = useLedgerBlockFundingSources(userRef, KYC_BILLING_CURRENCY);
+  const deposit = useLedgerBlockDepositAddress(configuredRef, status?.configuredKycWalletId);
 
   return (
     <>
@@ -250,33 +255,73 @@ export default function SettingsPage() {
               </Row>
             </Section>
 
-            <Section title={`${KYC_BILLING_CURRENCY} deposit address`}>
-              {sourcesLoading ? (
+            <Section title="Top up the KYC billing wallet">
+              {deposit.isLoading ? (
                 <Skeleton className="my-2.5 h-10" />
-              ) : sourcesError ? (
-                <p className="py-2.5 text-sm text-muted-foreground">Couldn&apos;t load: {sourcesError}</p>
-              ) : sources.length === 0 ? (
-                <p className="py-2.5 text-sm text-muted-foreground">
-                  No deposit address is assigned yet. Top-ups to the KYC billing wallet need one; the backend can assign
-                  it.
-                </p>
+              ) : deposit.error ? (
+                <p className="py-2.5 text-sm text-muted-foreground">Couldn&apos;t load the deposit address: {deposit.error}</p>
+              ) : deposit.deposit?.depositAddress ? (
+                <>
+                  <p className="py-2.5 text-xs text-muted-foreground">
+                    Send {deposit.deposit.currency} on the {deposit.deposit.chain} (Polygon) network only. Other coins or
+                    networks are lost.
+                  </p>
+                  <Row label={`${deposit.deposit.currency} (${deposit.deposit.chain}) address`}>
+                    <CopyValue value={deposit.deposit.depositAddress} />
+                  </Row>
+                  <Row label="Wallet">
+                    <CopyValue value={deposit.deposit.walletId} />
+                  </Row>
+                </>
               ) : (
-                sources.map((source, i) => (
-                  <div key={i} className="py-1">
-                    {source.fields.map((field) => (
-                      <Row key={field.key} label={field.key}>
-                        <CopyValue value={field.value} />
-                      </Row>
-                    ))}
-                  </div>
-                ))
+                <p className="py-2.5 text-sm text-muted-foreground">
+                  No deposit address is assigned yet. Assign one under LedgerBlock tools below.
+                </p>
               )}
             </Section>
+
+            <LedgerBlockOps defaultUserRef={configuredRef ?? ""} defaultWalletId={status.configuredKycWalletId ?? ""} />
           </div>
 
           <div className="space-y-4">
             <section>
-              <h2 className="mb-2 font-display text-sm font-bold text-foreground">Platform wallets</h2>
+              <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-sm font-bold text-foreground">{activeRef ? "Wallets" : "Platform wallets"}</h2>
+                  <p className="break-all font-mono text-[11px] text-muted-foreground">{userRef}</p>
+                </div>
+                <form
+                  className="flex w-full gap-2 sm:w-auto"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    setActiveRef(lookupRef.trim() || null);
+                  }}
+                >
+                  <Input
+                    value={lookupRef}
+                    onChange={(e) => setLookupRef(e.target.value)}
+                    placeholder="Another user ref (UREF…)"
+                    aria-label="LedgerBlock user ref"
+                    className="font-mono text-xs sm:w-64"
+                  />
+                  <Button type="submit" variant="outline" size="sm">
+                    Look up
+                  </Button>
+                  {activeRef && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setActiveRef(null);
+                        setLookupRef("");
+                      }}
+                    >
+                      Platform
+                    </Button>
+                  )}
+                </form>
+              </div>
               {wallets.isLoading ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Skeleton className="h-36 rounded-2xl" />

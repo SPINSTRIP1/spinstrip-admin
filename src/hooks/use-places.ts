@@ -1,12 +1,18 @@
 /**
  * Places (places service, through the gateway):
- *   GET   /places/public?search&placeType&city&page&limit   published places only (the `status`
+ *   GET    /places/public?search&placeType&city&page&limit   published places only (the `status`
  *                                                            filter is ignored by the API)
- *   GET   /places/unclaimed?search&placeType&city&page&limit  places nobody has claimed yet
- *   GET   /places/{id}           any place, needs a token (owner or admin)
- *   GET   /places/public/{id}    a published place, no token
- *   PATCH /places/{id}/status    { status: DRAFT|PUBLISHED|REJECTED|UNPUBLISHED, rejectionReason }
+ *   GET    /places/unclaimed?search&placeType&city&page&limit  places nobody has claimed yet
+ *   GET    /places/{id}           any place with facilities, fees, hours and stats (owner or admin)
+ *   GET    /places/public/{id}    a published place, no token
+ *   PATCH  /places/{id}/status    { status: DRAFT|PUBLISHED|REJECTED|UNPUBLISHED, rejectionReason }
+ *   PATCH  /places/{id}           partial update; admins may edit any place (not its status)
+ *   POST   /places/{id}/media     multipart: coverImage, images[], ownershipDocument, ownershipVideo,
+ *                                 environmentalSafetyPolicy, privacyPolicy, disclaimers
+ *   DELETE /places/{id}/media     { mediaUrl }
+ *   DELETE /places/{id}           soft delete
  * There's no admin route that lists places waiting for approval, so those are opened by id.
+ * Facilities and fee tiers live in use-place-facilities.ts.
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PUBLIC_SITE_URL, SERVER_URL } from "@/constants";
@@ -64,11 +70,77 @@ export const placeTypeLabel = (type: string | null | undefined) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
-export interface PlaceFacility {
+export interface PlaceFee {
   id: string;
   name: string;
-  category: string;
+  /** The API sends amounts as strings; never round them. */
+  amount: string;
+  currency: string;
+  description: string | null;
+  isActive: boolean;
 }
+
+export type FacilityAccessType = "OPEN" | "PRICED";
+
+export interface PlaceFacility {
+  id: string;
+  placeId: string;
+  name: string;
+  category: string;
+  description: string;
+  accessType: FacilityAccessType;
+  /** OPEN facilities only: entry needs a gate fee. */
+  isGated: boolean;
+  redirectUrl: string | null;
+  images: string[];
+  fees: PlaceFee[];
+}
+
+export const WEEK_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+
+export interface DayHours {
+  day: string;
+  isOpen: boolean;
+  /** "HH:mm"; required when open. */
+  openingTime?: string;
+  closingTime?: string;
+}
+
+export interface HolidayHours {
+  name: string;
+  /** "MM-DD" when recurring, "YYYY-MM-DD" for one date. */
+  date: string;
+  isRecurring: boolean;
+  isOpen: boolean;
+  openingTime?: string;
+  closingTime?: string;
+}
+
+export interface OperatingHours {
+  schedule: DayHours[];
+  holidays: HolidayHours[];
+}
+
+/** Upload keys for POST /places/{id}/media. */
+export type PlaceMediaKey =
+  | "coverImage"
+  | "images"
+  | "ownershipDocument"
+  | "ownershipVideo"
+  | "environmentalSafetyPolicy"
+  | "privacyPolicy"
+  | "disclaimers";
+
+export type PlaceDocumentKey = Exclude<PlaceMediaKey, "coverImage" | "images">;
+
+/** Each single-file document, the field its URL comes back in, and what it accepts. */
+export const PLACE_DOCUMENTS: { key: PlaceDocumentKey; field: string; label: string; accept: string }[] = [
+  { key: "ownershipDocument", field: "ownershipDocumentUrl", label: "Ownership document", accept: ".pdf,image/*" },
+  { key: "ownershipVideo", field: "ownershipVideoUrl", label: "Ownership video", accept: "video/*" },
+  { key: "environmentalSafetyPolicy", field: "environmentalSafetyPolicyUrl", label: "Environmental safety policy", accept: ".pdf,image/*" },
+  { key: "privacyPolicy", field: "privacyPolicyUrl", label: "Privacy policy", accept: ".pdf,image/*" },
+  { key: "disclaimers", field: "disclaimersUrl", label: "Disclaimers", accept: ".pdf,image/*" },
+];
 
 export interface Place {
   id: string;
@@ -97,8 +169,12 @@ export interface Place {
   coverImage: string | null;
   images: string[];
   /** Ownership evidence and policies the merchant uploaded. */
-  documents: { label: string; url: string }[];
+  documents: { key: PlaceDocumentKey; label: string; url: string }[];
+  operatingHours: OperatingHours | null;
+  metadata: Record<string, string>;
   facilities: PlaceFacility[];
+  /** Only on the signed-in detail. */
+  stats: { visitors: number; facilities: number; reservations: number; sales: number; revenue: number } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -106,16 +182,57 @@ export interface Place {
 const str = (value: unknown) => (typeof value === "string" && value.trim() ? value : null);
 const strings = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && !!v.trim()) : []);
 
-const DOCUMENT_FIELDS: { key: string; label: string }[] = [
-  { key: "ownershipDocumentUrl", label: "Ownership document" },
-  { key: "ownershipVideoUrl", label: "Ownership video" },
-  { key: "environmentalSafetyPolicyUrl", label: "Environmental safety policy" },
-  { key: "privacyPolicyUrl", label: "Privacy policy" },
-  { key: "disclaimersUrl", label: "Disclaimers" },
-];
+const toHours = (value: unknown): OperatingHours | null => {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  const schedule = Array.isArray(raw.schedule) ? (raw.schedule as Record<string, unknown>[]) : [];
+  const holidays = Array.isArray(raw.holidays) ? (raw.holidays as Record<string, unknown>[]) : [];
+  if (schedule.length === 0 && holidays.length === 0) return null;
+  return {
+    schedule: schedule.map((d) => ({
+      day: String(d.day ?? ""),
+      isOpen: !!d.isOpen,
+      openingTime: str(d.openingTime) ?? undefined,
+      closingTime: str(d.closingTime) ?? undefined,
+    })),
+    holidays: holidays.map((h) => ({
+      name: String(h.name ?? ""),
+      date: String(h.date ?? ""),
+      isRecurring: !!h.isRecurring,
+      isOpen: !!h.isOpen,
+      openingTime: str(h.openingTime) ?? undefined,
+      closingTime: str(h.closingTime) ?? undefined,
+    })),
+  };
+};
+
+export const toFacility = (f: Record<string, unknown>): PlaceFacility => ({
+  id: String(f.id),
+  placeId: String(f.placeId ?? ""),
+  name: str(f.name) ?? "Facility",
+  category: str(f.facilityCategory) ?? "",
+  description: String(f.description ?? ""),
+  accessType: f.accessType === "PRICED" ? "PRICED" : "OPEN",
+  isGated: !!f.isGated,
+  redirectUrl: str(f.redirectUrl),
+  images: strings(f.images),
+  fees: (Array.isArray(f.fees) ? (f.fees as Record<string, unknown>[]) : [])
+    .filter((fee) => !fee.deletedAt)
+    .map((fee) => ({
+      id: String(fee.id),
+      name: str(fee.name) ?? "",
+      amount: String(fee.amount ?? "0"),
+      currency: str(fee.currency) ?? "NGN",
+      description: str(fee.description),
+      isActive: fee.isActive !== false,
+    })),
+});
 
 export function toPlace(raw: Record<string, unknown>): Place {
   const facilities = Array.isArray(raw.facilities) ? (raw.facilities as Record<string, unknown>[]) : [];
+  const metadata = raw.metadata && typeof raw.metadata === "object" ? (raw.metadata as Record<string, unknown>) : {};
+  const stats = raw.stats && typeof raw.stats === "object" ? (raw.stats as Record<string, unknown>) : null;
+  const coord = (value: unknown) => (value != null && value !== "" ? String(value) : null);
   return {
     id: String(raw.id),
     userId: String(raw.userId ?? ""),
@@ -128,8 +245,8 @@ export function toPlace(raw: Record<string, unknown>): Place {
     city: String(raw.city ?? ""),
     state: String(raw.state ?? ""),
     country: String(raw.country ?? ""),
-    latitude: str(raw.latitude),
-    longitude: str(raw.longitude),
+    latitude: coord(raw.latitude),
+    longitude: coord(raw.longitude),
     placeType: String(raw.placeType ?? ""),
     status: (String(raw.status ?? "DRAFT").toUpperCase() as PlaceStatus) || "DRAFT",
     rejectionReason: str(raw.rejectionReason),
@@ -141,15 +258,26 @@ export function toPlace(raw: Record<string, unknown>): Place {
     website: str(raw.website),
     coverImage: str(raw.coverImage),
     images: strings(raw.images),
-    documents: DOCUMENT_FIELDS.flatMap(({ key, label }) => {
-      const url = str(raw[key]);
-      return url ? [{ label, url }] : [];
+    documents: PLACE_DOCUMENTS.flatMap(({ key, field, label }) => {
+      const url = str(raw[field]);
+      return url ? [{ key, label, url }] : [];
     }),
-    facilities: facilities.map((f) => ({
-      id: String(f.id),
-      name: str(f.name) ?? "Facility",
-      category: str(f.facilityCategory) ?? "",
-    })),
+    operatingHours: toHours(raw.operatingHours),
+    metadata: Object.fromEntries(
+      Object.entries(metadata)
+        .filter(([, value]) => value != null)
+        .map(([key, value]) => [key, typeof value === "object" ? JSON.stringify(value) : String(value)]),
+    ),
+    facilities: facilities.filter((f) => !f.deletedAt).map(toFacility),
+    stats: stats
+      ? {
+          visitors: Number(stats.visitors) || 0,
+          facilities: Number(stats.facilities) || 0,
+          reservations: Number(stats.reservations) || 0,
+          sales: Number(stats.sales) || 0,
+          revenue: Number(stats.revenue) || 0,
+        }
+      : null,
     createdAt: String(raw.createdAt ?? ""),
     updatedAt: String(raw.updatedAt ?? ""),
   };
@@ -239,22 +367,92 @@ export function usePlace(id: string | null | undefined) {
   return { place: data ?? null, isLoading, error: error ? handleAxiosError(error) : null, refetch };
 }
 
+/** Wraps a request so failures reject with the API's message. */
+const call = async <T>(request: () => Promise<{ data?: { data?: T } }>) => {
+  try {
+    const response = await request();
+    return response.data?.data as T;
+  } catch (error) {
+    throw new Error(handleAxiosError(error));
+  }
+};
+
 /** Publish, unpublish, reject or send back to draft. Refreshes every place list and the record. */
 export function useUpdatePlaceStatus() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, status, rejectionReason }: { id: string; status: PlaceStatus; rejectionReason?: string }) => {
-      try {
-        const reason = rejectionReason?.trim();
-        const response = await api.patch(`${SERVER_URL}/places/${id}/status`, {
+    mutationFn: ({ id, status, rejectionReason }: { id: string; status: PlaceStatus; rejectionReason?: string }) => {
+      const reason = rejectionReason?.trim();
+      return call(() =>
+        api.patch(`${SERVER_URL}/places/${id}/status`, {
           status,
           ...(status === "REJECTED" && reason && { rejectionReason: reason }),
-        });
-        return response.data?.data;
-      } catch (error) {
-        throw new Error(handleAxiosError(error));
-      }
+        }),
+      );
     },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["places"] }),
+  });
+}
+
+/** Fields an admin can change with PATCH /places/{id}. Send only what changed. */
+export interface PlaceUpdate {
+  name?: string;
+  description?: string;
+  address?: string;
+  landmarks?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  latitude?: number;
+  longitude?: number;
+  placeType?: string;
+  emails?: string[];
+  phoneNumbers?: string[];
+  website?: string;
+  ownershipVideoUrl?: string;
+  operatingHours?: OperatingHours;
+  metadata?: Record<string, string>;
+}
+
+export function useUpdatePlace() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, changes }: { id: string; changes: PlaceUpdate }) => call(() => api.patch(`${SERVER_URL}/places/${id}`, changes)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["places"] }),
+  });
+}
+
+/** Upload one or more media files. A single-file key (cover, documents) replaces the current one. */
+export function useUploadPlaceMedia() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, files }: { id: string; files: Partial<Record<PlaceMediaKey, File | File[]>> }) => {
+      const form = new FormData();
+      Object.entries(files).forEach(([key, value]) => {
+        (Array.isArray(value) ? value : value ? [value] : []).forEach((file) => form.append(key, file));
+      });
+      // No Content-Type: the browser sets multipart/form-data with the boundary.
+      return call(() => api.post(`${SERVER_URL}/places/${id}/media`, form));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["places"] }),
+  });
+}
+
+/** Remove one image, video or document by its URL. */
+export function useDeletePlaceMedia() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, mediaUrl }: { id: string; mediaUrl: string }) =>
+      call(() => api.delete(`${SERVER_URL}/places/${id}/media`, { data: { mediaUrl } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["places"] }),
+  });
+}
+
+/** Soft-delete a place. It disappears from SpinStrip and the merchant's dashboard. */
+export function useDeletePlace() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => call(() => api.delete(`${SERVER_URL}/places/${id}`)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["places"] }),
   });
 }
