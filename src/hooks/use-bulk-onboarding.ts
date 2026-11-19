@@ -233,7 +233,7 @@ export function useBulkUpload(kind: BulkKind) {
       try {
         const form = new FormData();
         form.append("file", file);
-        // No Content-Type: the browser sets multipart/form-data with the boundary.
+        // FormData: the api client clears the JSON Content-Type so the files are sent (see axios-client).
         const response = await api.post(`${SERVER_URL}${BULK_TEMPLATES[kind].endpoint}`, form);
         return toBulkResult(response.data ?? {});
       } catch (error) {

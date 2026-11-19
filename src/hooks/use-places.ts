@@ -431,7 +431,7 @@ export function useUploadPlaceMedia() {
       Object.entries(files).forEach(([key, value]) => {
         (Array.isArray(value) ? value : value ? [value] : []).forEach((file) => form.append(key, file));
       });
-      // No Content-Type: the browser sets multipart/form-data with the boundary.
+      // FormData: the api client clears the JSON Content-Type so the files are sent (see axios-client).
       return call(() => api.post(`${SERVER_URL}/places/${id}/media`, form));
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["places"] }),

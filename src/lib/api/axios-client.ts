@@ -17,6 +17,10 @@ const api: AxiosInstance = axios.create({
 api.interceptors.request.use((config) => {
   const { accessToken } = store.getState().auth;
   if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
+  // Uploads: with the JSON default above, axios turns FormData into JSON and drops the files
+  // (the API then says "No files provided"). Clearing it lets the browser send multipart/form-data
+  // with the right boundary.
+  if (typeof FormData !== "undefined" && config.data instanceof FormData) config.headers.delete("Content-Type");
   return config;
 });
 
