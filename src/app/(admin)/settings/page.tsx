@@ -1,13 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Copy, KeyRound, Loader2, RefreshCw, Wallet } from "lucide-react";
+import {
+  AlertTriangle,
+  Copy,
+  KeyRound,
+  Loader2,
+  RefreshCw,
+  Wallet,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import { Row, Section } from "@/components/detail-section";
 import PageHeader from "@/components/page-header";
 import StatusPill from "@/components/status-pill";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,7 +34,6 @@ import {
   type LedgerBlockWallet,
 } from "@/hooks/use-ledgerblock";
 import { cn } from "@/lib/utils";
-import LedgerBlockOps from "./_components/ledgerblock-ops";
 import { formatAmount, formatNaira } from "@/utils";
 
 const KYC_BILLING_CURRENCY = "USDT:POL";
@@ -50,23 +63,48 @@ function CopyValue({ value }: { value: string | null }) {
 
 /** Balances are never rounded: naira through formatNaira, other currencies through formatAmount. */
 const money = (amount: number, currency: string) =>
-  currency === "NGN" ? formatNaira(amount) : `${formatAmount(amount)} ${currency.split(":")[0]}`;
+  currency === "NGN"
+    ? formatNaira(amount)
+    : `${formatAmount(amount)} ${currency.split(":")[0]}`;
 
-function WalletCard({ wallet, isKycWallet }: { wallet: LedgerBlockWallet; isKycWallet: boolean }) {
+function WalletCard({
+  wallet,
+  isKycWallet,
+}: {
+  wallet: LedgerBlockWallet;
+  isKycWallet: boolean;
+}) {
   return (
-    <div className={cn("rounded-2xl border bg-card p-4", isKycWallet && "border-primary/40")}>
+    <div
+      className={cn(
+        "rounded-2xl border bg-card p-4",
+        isKycWallet && "border-primary/40",
+      )}
+    >
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
           <Wallet className="h-4 w-4 text-primary" /> {wallet.currency}
         </span>
         <div className="flex items-center gap-1.5">
-          {isKycWallet && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">KYC billing</span>}
-          {wallet.status && <StatusPill status={wallet.status} label={wallet.status.toLowerCase()} />}
+          {isKycWallet && (
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+              KYC billing
+            </span>
+          )}
+          {wallet.status && (
+            <StatusPill
+              status={wallet.status}
+              label={wallet.status.toLowerCase()}
+            />
+          )}
         </div>
       </div>
-      <p className="mt-3 text-2xl font-bold tabular-nums text-foreground">{money(wallet.availableBalance, wallet.currency)}</p>
+      <p className="mt-3 text-2xl font-bold tabular-nums text-foreground">
+        {money(wallet.availableBalance, wallet.currency)}
+      </p>
       <p className="text-xs text-muted-foreground">
-        Available · ledger balance {money(wallet.ledgerBalance, wallet.currency)}
+        Available · ledger balance{" "}
+        {money(wallet.ledgerBalance, wallet.currency)}
       </p>
       <div className="mt-2">
         <CopyValue value={wallet.walletId} />
@@ -75,7 +113,13 @@ function WalletCard({ wallet, isKycWallet }: { wallet: LedgerBlockWallet; isKycW
   );
 }
 
-function BindBillingWallet({ defaultUserRef, configured }: { defaultUserRef: string; configured: boolean }) {
+function BindBillingWallet({
+  defaultUserRef,
+  configured,
+}: {
+  defaultUserRef: string;
+  configured: boolean;
+}) {
   const bind = useBindKycBillingWallet();
   const [open, setOpen] = useState(!configured);
   const [userRef, setUserRef] = useState(defaultUserRef);
@@ -102,8 +146,10 @@ function BindBillingWallet({ defaultUserRef, configured }: { defaultUserRef: str
   return (
     <Section title="KYC billing wallet (one-time setup)">
       <div className="py-2.5 text-sm text-muted-foreground">
-        LedgerBlock charges each merchant identity check to a {KYC_BILLING_CURRENCY} wallet. Binding it is a one-time
-        step; afterwards the backend sets the wallet id in the Compliance settings and restarts it.
+        LedgerBlock charges each merchant identity check to a{" "}
+        {KYC_BILLING_CURRENCY} wallet. Binding it is a one-time step; afterwards
+        the backend sets the wallet id in the Compliance settings and restarts
+        it.
       </div>
 
       {configured && !open ? (
@@ -127,8 +173,15 @@ function BindBillingWallet({ defaultUserRef, configured }: { defaultUserRef: str
         >
           <div className="space-y-1.5">
             <Label htmlFor="bind-user-ref">LedgerBlock user ref</Label>
-            <Input id="bind-user-ref" value={userRef} onChange={(e) => setUserRef(e.target.value)} className="font-mono text-xs" />
-            <p className="text-[11px] text-muted-foreground">Use the same user ref as Menu (the one shown above).</p>
+            <Input
+              id="bind-user-ref"
+              value={userRef}
+              onChange={(e) => setUserRef(e.target.value)}
+              className="font-mono text-xs"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              Use the same user ref as Menu (the one shown above).
+            </p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="bind-wallet-id">Wallet id (optional)</Label>
@@ -145,7 +198,11 @@ function BindBillingWallet({ defaultUserRef, configured }: { defaultUserRef: str
               <KeyRound /> Bind wallet
             </Button>
             {configured && (
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setOpen(false)}
+              >
                 Cancel
               </Button>
             )}
@@ -160,8 +217,13 @@ function BindBillingWallet({ defaultUserRef, configured }: { defaultUserRef: str
           </Row>
           {result.envSetupHint && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
-              <p className="font-semibold text-foreground">Send this to the backend team</p>
-              <p className="mt-0.5 text-muted-foreground">It has to go into the Compliance settings, then Compliance restarts.</p>
+              <p className="font-semibold text-foreground">
+                Send this to the backend team
+              </p>
+              <p className="mt-0.5 text-muted-foreground">
+                It has to go into the Compliance settings, then Compliance
+                restarts.
+              </p>
               <div className="mt-2">
                 <CopyValue value={result.envSetupHint} />
               </div>
@@ -170,17 +232,27 @@ function BindBillingWallet({ defaultUserRef, configured }: { defaultUserRef: str
         </div>
       )}
 
-      <Dialog open={confirming} onOpenChange={(next) => !next && !bind.isPending && setConfirming(false)}>
+      <Dialog
+        open={confirming}
+        onOpenChange={(next) =>
+          !next && !bind.isPending && setConfirming(false)
+        }
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Bind this KYC billing wallet?</DialogTitle>
             <DialogDescription>
-              LedgerBlock will bill every merchant identity check to this wallet. Only do this when setting up or moving
-              billing, and tell the backend team so they can update Compliance.
+              LedgerBlock will bill every merchant identity check to this
+              wallet. Only do this when setting up or moving billing, and tell
+              the backend team so they can update Compliance.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirming(false)} disabled={bind.isPending}>
+            <Button
+              variant="outline"
+              onClick={() => setConfirming(false)}
+              disabled={bind.isPending}
+            >
               Cancel
             </Button>
             <Button variant="brand" onClick={submit} disabled={bind.isPending}>
@@ -202,7 +274,10 @@ export default function SettingsPage() {
   const [activeRef, setActiveRef] = useState<string | null>(null);
   const userRef = activeRef ?? configuredRef;
   const wallets = useLedgerBlockWallets(userRef);
-  const deposit = useLedgerBlockDepositAddress(configuredRef, status?.configuredKycWalletId);
+  const deposit = useLedgerBlockDepositAddress(
+    configuredRef,
+    status?.configuredKycWalletId,
+  );
 
   return (
     <>
@@ -218,7 +293,8 @@ export default function SettingsPage() {
             }}
             disabled={wallets.isFetching}
           >
-            <RefreshCw className={cn(wallets.isFetching && "animate-spin")} /> Refresh
+            <RefreshCw className={cn(wallets.isFetching && "animate-spin")} />{" "}
+            Refresh
           </Button>
         }
       />
@@ -227,8 +303,12 @@ export default function SettingsPage() {
         <div className="flex items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
           <div>
-            <p className="font-semibold text-foreground">LedgerBlock settings are unavailable</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">The service returned: {error}</p>
+            <p className="font-semibold text-foreground">
+              LedgerBlock settings are unavailable
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              The service returned: {error}
+            </p>
           </div>
         </div>
       ) : isLoading || !status ? (
@@ -240,7 +320,11 @@ export default function SettingsPage() {
               <Row label="KYC billing">
                 <StatusPill
                   status={status.kycBillingConfigured ? "active" : "pending"}
-                  label={status.kycBillingConfigured ? "Configured" : "Not configured"}
+                  label={
+                    status.kycBillingConfigured
+                      ? "Configured"
+                      : "Not configured"
+                  }
                 />
               </Row>
               <Row label="API">{status.baseUrl ?? "—"}</Row>
@@ -259,14 +343,19 @@ export default function SettingsPage() {
               {deposit.isLoading ? (
                 <Skeleton className="my-2.5 h-10" />
               ) : deposit.error ? (
-                <p className="py-2.5 text-sm text-muted-foreground">Couldn&apos;t load the deposit address: {deposit.error}</p>
+                <p className="py-2.5 text-sm text-muted-foreground">
+                  Couldn&apos;t load the deposit address: {deposit.error}
+                </p>
               ) : deposit.deposit?.depositAddress ? (
                 <>
                   <p className="py-2.5 text-xs text-muted-foreground">
-                    Send {deposit.deposit.currency} on the {deposit.deposit.chain} (Polygon) network only. Other coins or
-                    networks are lost.
+                    Send {deposit.deposit.currency} on the{" "}
+                    {deposit.deposit.chain} (Polygon) network only. Other coins
+                    or networks are lost.
                   </p>
-                  <Row label={`${deposit.deposit.currency} (${deposit.deposit.chain}) address`}>
+                  <Row
+                    label={`${deposit.deposit.currency} (${deposit.deposit.chain}) address`}
+                  >
                     <CopyValue value={deposit.deposit.depositAddress} />
                   </Row>
                   <Row label="Wallet">
@@ -275,20 +364,23 @@ export default function SettingsPage() {
                 </>
               ) : (
                 <p className="py-2.5 text-sm text-muted-foreground">
-                  No deposit address is assigned yet. Assign one under LedgerBlock tools below.
+                  No deposit address is assigned yet. Assign one under
+                  LedgerBlock tools below.
                 </p>
               )}
             </Section>
-
-            <LedgerBlockOps defaultUserRef={configuredRef ?? ""} defaultWalletId={status.configuredKycWalletId ?? ""} />
           </div>
 
           <div className="space-y-4">
             <section>
               <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
                 <div>
-                  <h2 className="font-display text-sm font-bold text-foreground">{activeRef ? "Wallets" : "Platform wallets"}</h2>
-                  <p className="break-all font-mono text-[11px] text-muted-foreground">{userRef}</p>
+                  <h2 className="font-display text-sm font-bold text-foreground">
+                    {activeRef ? "Wallets" : "Platform wallets"}
+                  </h2>
+                  <p className="break-all font-mono text-[11px] text-muted-foreground">
+                    {userRef}
+                  </p>
                 </div>
                 <form
                   className="flex w-full gap-2 sm:w-auto"
@@ -328,19 +420,32 @@ export default function SettingsPage() {
                   <Skeleton className="h-36 rounded-2xl" />
                 </div>
               ) : wallets.error ? (
-                <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">Couldn&apos;t load wallets: {wallets.error}</p>
+                <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">
+                  Couldn&apos;t load wallets: {wallets.error}
+                </p>
               ) : wallets.wallets.length === 0 ? (
-                <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">No wallets on this account.</p>
+                <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">
+                  No wallets on this account.
+                </p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
                   {wallets.wallets.map((wallet) => (
-                    <WalletCard key={wallet.walletId} wallet={wallet} isKycWallet={wallet.walletId === status.configuredKycWalletId} />
+                    <WalletCard
+                      key={wallet.walletId}
+                      wallet={wallet}
+                      isKycWallet={
+                        wallet.walletId === status.configuredKycWalletId
+                      }
+                    />
                   ))}
                 </div>
               )}
             </section>
 
-            <BindBillingWallet defaultUserRef={status.configuredUserRef ?? ""} configured={status.kycBillingConfigured} />
+            <BindBillingWallet
+              defaultUserRef={status.configuredUserRef ?? ""}
+              configured={status.kycBillingConfigured}
+            />
           </div>
         </div>
       )}
